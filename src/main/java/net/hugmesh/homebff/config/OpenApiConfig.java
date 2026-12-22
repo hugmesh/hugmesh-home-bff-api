@@ -28,8 +28,8 @@ public class OpenApiConfig {
                         .version("0.2.0")
                         .description("Home BFF API (/bff/home/**): home and building management in front of "
                                 + "Home Assistant. Buildings (name, address) are kept here; rooms are Home "
-                                + "Assistant areas. Which rooms a person may use is read from their Casdoor "
-                                + "groups (home--<building>--<room>, or home--<building> for a whole "
-                                + "building) on every request. Admin surfaces are domain-scoped."));
+                                + "Assistant areas. Which rooms a person may use is read from their "
+                                + "Casdoor groups (home--<building>--<room>, or home--<building> for a "
+                                + "whole building) on every request. Admin surfaces are domain-scoped."));
     }
 }

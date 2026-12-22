@@ -19,7 +19,7 @@ spring:
 
   # Runtime data access is REACTIVE (R2DBC) over the building store: the buildings
   # (name, address) this domain manages. Rooms, floors and devices live in Home Assistant;
-  # which rooms a person may use lives in Casdoor groups, read from the token.
+  # which rooms a person may use lives in Casdoor groups, read from Casdoor on every request.
   r2dbc:
     url: "${SPRING_R2DBC_URL:r2dbc:postgresql://hugmesh-home-db.hugmesh-home.svc.cluster.local:5432/homebff}"
     username: "${SPRING_R2DBC_USERNAME:homebff}"
@@ -67,10 +67,11 @@ home:
     base-url: "${HOME_ASSISTANT_URL:http://home-assistant.hugmesh-home.svc.cluster.local:8123}"
     # Empty by default: with no token the BFF starts and answers 503 where it needs Home Assistant.
     token: "${HOME_ASSISTANT_TOKEN:}"
-  # Casdoor groups that grant rooms: home--<building>--<room> for one room and
-  # home--<building> for every room of a building (docs/HOME-BUILDING.md).
-  groups:
-    claim: "${HOME_GROUPS_CLAIM:groups}"
+  # Casdoor holds the groups that grant rooms: home--<building>--<room> for one room and
+  # home--<building> for every room of a building (docs/HOME-BUILDING.md). They are read here on
+  # every request with the caller's own token, so a removal takes effect at once.
+  casdoor:
+    base-url: "${CASDOOR_ACCOUNT_BASE_URL:http://casdoor.hugmesh-pki.svc.cluster.local:8000}"
 
 management:
   endpoints:

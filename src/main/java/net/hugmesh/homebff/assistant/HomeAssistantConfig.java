@@ -1,6 +1,5 @@
 package net.hugmesh.homebff.assistant;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -8,6 +7,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.web.reactive.function.client.WebClient;
 import net.hugmesh.commons.web.ApiException;
 import reactor.core.publisher.Mono;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Wires the Home Assistant client. With no token configured the BFF still starts and answers
@@ -21,7 +21,7 @@ public class HomeAssistantConfig {
     HomeAssistantClient homeAssistantClient(
             @Value("${home.assistant.base-url}") String baseUrl,
             @Value("${home.assistant.token:}") String token,
-            ObjectMapper mapper) {
+            JsonMapper mapper) {
         if (token == null || token.isBlank()) {
             return () -> Mono.error(ApiException.serviceUnavailable(
                     "Home Assistant is not connected to this deployment yet: no access token is configured."));
