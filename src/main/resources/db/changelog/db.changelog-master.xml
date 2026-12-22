@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      Home BFF schema. Liquibase runs over a JDBC datasource (it has no R2DBC runner);
+      all runtime data access goes through R2DBC.
+
+        001 - building  (a building a domain manages: a slug, a name and a postal address.
+              Home Assistant has areas and floors but no buildings or addresses, so the BFF
+              keeps those itself. Domain-scoped; slug unique per domain.)
+    -->
+    <include file="db/changelog/001-building.xml"/>
+</databaseChangeLog>
