@@ -44,12 +44,17 @@ public class HomeMeController {
                 roles.add(name);
             }
         }
+        RoomAccess access = accessFor(authorities, groupsClaim);
+        return new MeDto(List.copyOf(roles), access.unrestricted(),
+                new TreeSet<>(access.buildings()), new TreeSet<>(access.rooms()));
+    }
+
+    /** ADMIN and SUPERADMIN see every room of their domain; everyone else, only their groups. */
+    static RoomAccess accessFor(Collection<? extends GrantedAuthority> authorities, Object groupsClaim) {
         boolean all = authorities.stream()
                 .map(GrantedAuthority::getAuthority)
                 .anyMatch(n -> n.equals("ROLE_ADMIN") || n.equals("ROLE_SUPERADMIN"));
-        RoomAccess access = all ? RoomAccess.everything() : RoomAccess.fromGroups(asStrings(groupsClaim));
-        return new MeDto(List.copyOf(roles), access.unrestricted(),
-                new TreeSet<>(access.buildings()), new TreeSet<>(access.rooms()));
+        return all ? RoomAccess.everything() : RoomAccess.fromGroups(asStrings(groupsClaim));
     }
 
     private static List<String> asStrings(Object claim) {

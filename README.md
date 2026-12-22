@@ -29,13 +29,16 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 
 ## API
 
-`GET /bff/home/me` returns the person's home roles, whether they see every room, and the buildings and rooms they were granted. More endpoints (buildings, rooms, devices, scenes, kiosks) follow the plan in the design.
+`GET /bff/home/me` returns the person's home roles, whether they see every room, and the buildings and rooms they were granted.
+
+`GET /bff/home/rooms` returns the rooms the person may use, read from Home Assistant and cut down by their access. A room is a Home Assistant area; it belongs to a building through a `building_<slug>` label on the area (for example `building_main_house`), and its access slug is the area id with underscores turned into hyphens (`living_room` is `living-room`). A room with no building label is shown only to admins and superadmins, because no group could grant it. More endpoints (buildings, rooms, devices, scenes, kiosks) follow the plan in the design.
 
 ## Configuration
 
 | Setting | Environment variable | Default |
 |---|---|---|
 | Home Assistant address | `HOME_ASSISTANT_URL` | the in-cluster service |
+| Home Assistant token | `HOME_ASSISTANT_TOKEN` | none: without it the BFF starts and answers 503 where it needs Home Assistant |
 | Groups claim name | `HOME_GROUPS_CLAIM` | `groups` |
 | Casdoor issuer and keys | `CASDOOR_ISSUER_URI`, `CASDOOR_JWKS_URI` | the mesh's Casdoor |
 | Database | `SPRING_R2DBC_URL`, `SPRING_LIQUIBASE_URL` | the in-cluster database |
@@ -52,4 +55,4 @@ Spring Boot, Java 25, WebFlux, R2DBC and Liquibase, on the `hugmesh-parent` buil
 
 ## Status
 
-First slice: the access check, the `me` endpoint and the building table. Home Assistant is not called yet.
+Second slice: Home Assistant is read for rooms (through its template endpoint, because its REST API has no area endpoint). Buildings API, devices, scenes and cameras follow.

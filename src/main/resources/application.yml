@@ -65,6 +65,8 @@ home:
   # secret by reference (HOME_ASSISTANT_TOKEN), never from a file in an image or a config map.
   assistant:
     base-url: "${HOME_ASSISTANT_URL:http://home-assistant.hugmesh-home.svc.cluster.local:8123}"
+    # Empty by default: with no token the BFF starts and answers 503 where it needs Home Assistant.
+    token: "${HOME_ASSISTANT_TOKEN:}"
   # Casdoor groups that grant rooms: home--<building>--<room> for one room and
   # home--<building> for every room of a building (docs/HOME-BUILDING.md).
   groups:
