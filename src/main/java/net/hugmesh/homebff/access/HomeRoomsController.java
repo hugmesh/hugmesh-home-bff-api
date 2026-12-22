@@ -3,9 +3,7 @@ package net.hugmesh.homebff.access;
 import java.util.Collection;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,18 +20,17 @@ import reactor.core.publisher.Mono;
 public class HomeRoomsController {
 
     private final HomeAssistantClient assistant;
-    private final String groupsClaim;
+    private final CallerAccess callerAccess;
 
-    public HomeRoomsController(HomeAssistantClient assistant,
-                               @Value("${home.groups.claim:groups}") String groupsClaim) {
+    public HomeRoomsController(HomeAssistantClient assistant, CallerAccess callerAccess) {
         this.assistant = assistant;
-        this.groupsClaim = groupsClaim;
+        this.callerAccess = callerAccess;
     }
 
     @GetMapping("/rooms")
     public Mono<List<Room>> rooms(Authentication auth, @AuthenticationPrincipal Jwt jwt) {
-        RoomAccess access = HomeMeController.accessFor(auth.getAuthorities(), jwt.getClaim(groupsClaim));
-        return assistant.rooms().map(all -> visible(all, access));
+        return callerAccess.of(auth.getAuthorities(), jwt)
+                .flatMap(access -> assistant.rooms().map(all -> visible(all, access)));
     }
 
     /**

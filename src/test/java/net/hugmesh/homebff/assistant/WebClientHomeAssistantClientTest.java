@@ -5,20 +5,25 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import net.hugmesh.commons.web.ApiException;
 import reactor.core.publisher.Mono;
+import tools.jackson.databind.json.JsonMapper;
 
 class WebClientHomeAssistantClientTest {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonMapper mapper = new JsonMapper();
 
     private WebClientHomeAssistantClient clientAnswering(String body, AtomicReference<ClientRequest> seen) {
         WebClient wc = WebClient.builder()
@@ -74,5 +79,48 @@ class WebClientHomeAssistantClientTest {
         assertEquals("POST", seen.get().method().name());
         assertEquals("http://ha.test/api/template", seen.get().url().toString());
         assertEquals("Bearer test-token", seen.get().headers().getFirst("Authorization"));
+    }
+
+    @Test
+    void theTemplateCallsOnlyFunctionsHomeAssistantHas() {
+        // Home Assistant answers 400 to an unknown function, and a stubbed answer cannot show
+        // that. These are in its template extensions (areas, floors, labels); namespace is Jinja's.
+        Set<String> known = Set.of("namespace", "areas", "area_name", "floor_id", "labels");
+        Set<String> called = Pattern.compile("([a-z_]+)\\(")
+                .matcher(WebClientHomeAssistantClient.TEMPLATE).results()
+                .map(m -> m.group(1)).collect(Collectors.toSet());
+        assertEquals(known, called);
+    }
+
+    @Test
+    void aRoomLabelledForTwoBuildingsBelongsToNeither() {
+        var c = clientAnswering("", new AtomicReference<>());
+        assertNull(c.parse("[{\"id\":\"hall\",\"labels\":[\"building_a\",\"building_b\"]}]").get(0).building());
+    }
+
+    @Test
+    void aRefusalIsA502WithoutHomeAssistantsText() {
+        var e = failure(Mono.just(ClientResponse.create(HttpStatus.UNAUTHORIZED).body("secret-ish").build()));
+        assertEquals(HttpStatus.BAD_GATEWAY, e.status());
+        assertTrue(e.getMessage().contains("401") && !e.getMessage().contains("secret-ish"));
+    }
+
+    @Test
+    void anUnreadableAnswerIsA502() {
+        assertEquals(HttpStatus.BAD_GATEWAY,
+                failure(Mono.just(ClientResponse.create(HttpStatus.OK).body("not json").build())).status());
+    }
+
+    @Test
+    void noConnectionAndNoAnswerInTimeAreA503() {
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
+                failure(Mono.error(new java.net.ConnectException("refused"))).status());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, failure(Mono.never()).status());
+    }
+
+    private ApiException failure(Mono<ClientResponse> answer) {
+        WebClient wc = WebClient.builder().baseUrl("http://ha.test").exchangeFunction(req -> answer).build();
+        var c = new WebClientHomeAssistantClient(wc, mapper, Duration.ofMillis(200));
+        return assertThrows(ApiException.class, () -> c.rooms().block(Duration.ofSeconds(5)));
     }
 }

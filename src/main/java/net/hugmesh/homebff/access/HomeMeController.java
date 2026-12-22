@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -21,10 +20,10 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/bff/home")
 public class HomeMeController {
 
-    private final String groupsClaim;
+    private final CallerAccess callerAccess;
 
-    public HomeMeController(@Value("${home.groups.claim:groups}") String groupsClaim) {
-        this.groupsClaim = groupsClaim;
+    public HomeMeController(CallerAccess callerAccess) {
+        this.callerAccess = callerAccess;
     }
 
     /** The person's access: roles, whether they see everything, and the buildings and rooms granted. */
@@ -32,11 +31,11 @@ public class HomeMeController {
 
     @GetMapping("/me")
     public Mono<MeDto> me(Authentication auth, @AuthenticationPrincipal Jwt jwt) {
-        return Mono.just(describe(auth.getAuthorities(), jwt.getClaim(groupsClaim)));
+        return callerAccess.of(auth.getAuthorities(), jwt).map(access -> describe(auth.getAuthorities(), access));
     }
 
     /** Pure mapping, so it is tested without a web layer. */
-    static MeDto describe(Collection<? extends GrantedAuthority> authorities, Object groupsClaim) {
+    static MeDto describe(Collection<? extends GrantedAuthority> authorities, RoomAccess access) {
         Set<String> roles = new TreeSet<>();
         for (GrantedAuthority a : authorities) {
             String name = a.getAuthority();
@@ -44,23 +43,7 @@ public class HomeMeController {
                 roles.add(name);
             }
         }
-        RoomAccess access = accessFor(authorities, groupsClaim);
         return new MeDto(List.copyOf(roles), access.unrestricted(),
                 new TreeSet<>(access.buildings()), new TreeSet<>(access.rooms()));
-    }
-
-    /** ADMIN and SUPERADMIN see every room of their domain; everyone else, only their groups. */
-    static RoomAccess accessFor(Collection<? extends GrantedAuthority> authorities, Object groupsClaim) {
-        boolean all = authorities.stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(n -> n.equals("ROLE_ADMIN") || n.equals("ROLE_SUPERADMIN"));
-        return all ? RoomAccess.everything() : RoomAccess.fromGroups(asStrings(groupsClaim));
-    }
-
-    private static List<String> asStrings(Object claim) {
-        if (claim instanceof Collection<?> c) {
-            return c.stream().filter(String.class::isInstance).map(String.class::cast).toList();
-        }
-        return List.of();
     }
 }
