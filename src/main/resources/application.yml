@@ -61,6 +61,9 @@ springdoc:
   packages-to-scan: net.hugmesh.homebff
 
 home:
+  # The one domain whose people this service serves: it fronts one Home Assistant, and rooms carry
+  # no domain. "default" is the platform's own (the only one on a single-brand mesh).
+  domain: "${HOME_DOMAIN:default}"
   # Home Assistant, reached ONLY from this BFF. The long-lived token comes from a cluster
   # secret by reference (HOME_ASSISTANT_TOKEN), never from a file in an image or a config map.
   assistant:
