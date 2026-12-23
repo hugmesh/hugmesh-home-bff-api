@@ -1,6 +1,7 @@
 package net.hugmesh.homebff.access;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -26,8 +27,14 @@ public class HomeMeController {
         this.callerAccess = callerAccess;
     }
 
-    /** The person's access: roles, whether they see everything, and the buildings and rooms granted. */
-    public record MeDto(List<String> roles, boolean allRooms, Set<String> buildings, Set<String> rooms) { }
+    /** The person's access: roles, whether they see everything, and the buildings and rooms granted, sorted. */
+    public record MeDto(List<String> roles, boolean allRooms, Set<String> buildings, Set<String> rooms) {
+        public MeDto {
+            roles = List.copyOf(roles);
+            buildings = Collections.unmodifiableSet(new TreeSet<>(buildings));
+            rooms = Collections.unmodifiableSet(new TreeSet<>(rooms));
+        }
+    }
 
     @GetMapping("/me")
     public Mono<MeDto> me(Authentication auth, @AuthenticationPrincipal Jwt jwt) {
@@ -43,7 +50,6 @@ public class HomeMeController {
                 roles.add(name);
             }
         }
-        return new MeDto(List.copyOf(roles), access.unrestricted(),
-                new TreeSet<>(access.buildings()), new TreeSet<>(access.rooms()));
+        return new MeDto(List.copyOf(roles), access.unrestricted(), access.buildings(), access.rooms());
     }
 }
