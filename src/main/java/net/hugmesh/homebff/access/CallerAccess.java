@@ -16,6 +16,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import net.hugmesh.commons.web.ApiException;
+import net.hugmesh.homebff.security.PrincipalDomain;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,6 +28,11 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>The question is asked with the caller's own token ({@code GET /api/get-account}), so this
  * service holds no Casdoor credential and can only ever read the account of whoever is calling.
+ *
+ * <p>This service fronts ONE Home Assistant, whose rooms carry no domain, so it serves one domain
+ * ({@code home.domain}). Someone signed in through another brand's Casdoor is refused, whatever
+ * their roles: their ADMIN is an admin elsewhere, and their brand could name a group after a
+ * building here. SUPERADMIN is the platform's own and crosses domains.
  *
  * <p>Fails closed: no answer from Casdoor is a 503, never "use the token's groups instead".
  */
@@ -40,25 +46,37 @@ public class CallerAccess {
     private final JsonMapper mapper;
     private final String baseUrl;
     private final String mainIssuer;
+    private final PrincipalDomain principalDomain;
+    private final String servedDomain;
     private final Duration timeout;
 
     @Autowired
     public CallerAccess(JsonMapper mapper,
                         @Value("${home.casdoor.base-url}") String baseUrl,
-                        @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri:}") String mainIssuer) {
-        this(WebClient.create(), mapper, baseUrl, mainIssuer, TIMEOUT);
+                        @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri:}") String mainIssuer,
+                        PrincipalDomain principalDomain,
+                        @Value("${home.domain:default}") String servedDomain) {
+        this(WebClient.create(), mapper, baseUrl, mainIssuer, principalDomain, servedDomain, TIMEOUT);
     }
 
-    CallerAccess(WebClient client, JsonMapper mapper, String baseUrl, String mainIssuer, Duration timeout) {
+    CallerAccess(WebClient client, JsonMapper mapper, String baseUrl, String mainIssuer,
+                 PrincipalDomain principalDomain, String servedDomain, Duration timeout) {
         this.client = client;
         this.mapper = mapper;
         this.baseUrl = trimSlash(baseUrl);
         this.mainIssuer = trimSlash(mainIssuer);
+        this.principalDomain = principalDomain;
+        this.servedDomain = servedDomain;
         this.timeout = timeout;
     }
 
-    /** ADMIN and SUPERADMIN see every room of their domain; everyone else, only their groups. */
+    /** ADMIN of the served domain and SUPERADMIN see every room; everyone else, only their groups. */
     public Mono<RoomAccess> of(Collection<? extends GrantedAuthority> authorities, Jwt jwt) {
+        String domain = principalDomain.forScope(jwt);      // null: SUPERADMIN, every domain
+        if (domain != null && !domain.equals(servedDomain)) {
+            return Mono.error(ApiException.forbidden(
+                    "Home and building management is not set up for your domain."));
+        }
         boolean all = authorities.stream()
                 .map(GrantedAuthority::getAuthority)
                 .anyMatch(n -> n.equals("ROLE_ADMIN") || n.equals("ROLE_SUPERADMIN"));

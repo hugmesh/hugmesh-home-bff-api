@@ -25,7 +25,9 @@ import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.web.ApiException;
+import net.hugmesh.homebff.security.PrincipalDomain;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,6 +38,7 @@ class CallerAccessTest {
     private static final List<GrantedAuthority> HOME = AuthorityUtils.createAuthorityList("ROLE_HOME");
 
     private final List<ClientRequest> asked = new ArrayList<>();
+    private String servedDomain = "default";
 
     @Test
     void aRemovalCountsOnTheNextRequestWithTheSameToken() {
@@ -58,7 +61,27 @@ class CallerAccessTest {
     }
 
     @Test
-    void asksAnotherBrandsCasdoorAtItsIssuer() {
+    void anotherBrandIsRefusedWhateverItsRolesAndGroups() {
+        for (String role : List.of("ROLE_HOME", "ROLE_ADMIN")) {
+            var access = answering(() -> ok(account("\"groups\":[\"hugmesh/home--main\"]")));
+            var e = assertThrows(ApiException.class, () -> access.of(
+                    AuthorityUtils.createAuthorityList(role), token("https://id.brand.example")).block());
+            assertEquals(HttpStatus.FORBIDDEN, e.status());
+        }
+        assertTrue(asked.isEmpty());
+    }
+
+    @Test
+    void aSuperadminCrossesDomains() {
+        Jwt jwt = Jwt.withTokenValue("t").header("alg", "RS256").claim("iss", "https://id.brand.example")
+                .claim("roles", List.of("superadmin")).build();
+        assertTrue(answering(Mono::never).of(AuthorityUtils.createAuthorityList("ROLE_SUPERADMIN"), jwt)
+                .block().unrestricted());
+    }
+
+    @Test
+    void aServiceForAnotherBrandAsksThatBrandsCasdoorAtItsIssuer() {
+        servedDomain = "brand";
         answering(() -> ok(account("\"groups\":[]"))).of(HOME, token("https://id.brand.example")).block();
         assertEquals("https://id.brand.example/api/get-account", asked.get(0).url().toString());
     }
@@ -76,7 +99,7 @@ class CallerAccessTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class))
                 .withInitializer(new ConfigDataApplicationContextInitializer())
-                .withUserConfiguration(CallerAccess.class)
+                .withUserConfiguration(DomainRegistry.class, PrincipalDomain.class, CallerAccess.class)
                 .run(c -> assertNull(c.getStartupFailure()));
     }
 
@@ -132,7 +155,9 @@ class CallerAccessTest {
             asked.add(req);
             return answer.get();
         }).build();
-        return new CallerAccess(client, new JsonMapper(), "http://casdoor.test:8000/", MAIN, Duration.ofMillis(200));
+        return new CallerAccess(client, new JsonMapper(), "http://casdoor.test:8000/", MAIN,
+                new PrincipalDomain(new DomainRegistry(MAIN, MAIN + "=default,https://id.brand.example=brand")),
+                servedDomain, Duration.ofMillis(200));
     }
 
     private static Mono<ClientResponse> ok(String body) {

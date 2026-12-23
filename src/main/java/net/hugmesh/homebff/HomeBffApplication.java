@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * use (read from their Casdoor groups on every request), and, later, kiosk registration
  * and voice profiles.
  */
+@SuppressWarnings("checkstyle:HideUtilityClassConstructor")
 @SpringBootApplication
 public class HomeBffApplication {
 

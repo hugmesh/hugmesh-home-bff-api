@@ -15,7 +15,7 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
   - `home--<building>--<room>` grants one room.
   - `home--<building>` grants every room of a building.
   - Slugs use lowercase letters, digits and single hyphens. Anything else is ignored.
-  - ADMIN and SUPERADMIN see every room of their domain.
+  - One deployment serves one domain (`HOME_DOMAIN`), because it fronts one Home Assistant. Its ADMIN sees every room; SUPERADMIN does too, from any domain. People of another domain are refused.
 - **Keeps buildings.** Home Assistant has rooms (areas) and floors but no buildings or postal addresses, so this service stores them in its own `building` table.
 
 ## Roles
@@ -41,6 +41,7 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 | Home Assistant token | `HOME_ASSISTANT_TOKEN` | none: without it the BFF starts and answers 503 where it needs Home Assistant. Must be a Home Assistant administrator's token, because the template endpoint is admin-only |
 | Casdoor address for reading a person's groups | `CASDOOR_ACCOUNT_BASE_URL` | the in-cluster service |
 | Casdoor issuer and keys | `CASDOOR_ISSUER_URI`, `CASDOOR_JWKS_URI` | the mesh's Casdoor |
+| The one domain whose people are served; others get 403 | `HOME_DOMAIN` | `default`, the platform's own |
 | Database | `SPRING_R2DBC_URL`, `SPRING_LIQUIBASE_URL` | the in-cluster database |
 
 The Home Assistant token is given by reference from a cluster secret. It is never in an image, a config map or a log.
