@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * slug, with a double hyphen between parts, so a slug can never be mistaken for a separator.
  * Casdoor reports a group as {@code owner/name}; the owner is ignored. A group that does not
  * match is ignored, never an error: nobody can widen their access by inventing a name, because
- * only groups an administrator put them in are on their Casdoor account.
+ * only groups an administrator put them in appear in their token.
  *
  * <p>Immutable. {@link #unrestricted()} is for ADMIN and SUPERADMIN, who see every room of
  * their domain; it is decided by the caller from the token's roles, not from groups.
@@ -44,7 +44,7 @@ public final class RoomAccess {
         return new RoomAccess(false, Set.of(), Set.of());
     }
 
-    /** Builds the access from Casdoor group names ({@code owner/name} or {@code name}). */
+    /** Builds the access from the token's group names ({@code owner/name} or {@code name}). */
     public static RoomAccess fromGroups(Collection<String> groups) {
         Set<String> whole = new LinkedHashSet<>();
         Set<String> single = new LinkedHashSet<>();

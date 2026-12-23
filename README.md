@@ -11,11 +11,11 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 ## What it does
 
 - **Signs people in the mesh's way.** It is an OAuth2 resource server for Casdoor tokens, like every HugMesh BFF.
-- **Decides which rooms a person may use.** A person's rooms are Casdoor groups, read from Casdoor on every request with the person's own token, so removing someone from a room takes effect at once. If Casdoor cannot be reached the answer is 503, never an older list:
+- **Decides which rooms a person may use.** A person's rooms are Casdoor groups, read from the `groups` claim of their token on every request, so removing someone from a room takes effect at once:
   - `home--<building>--<room>` grants one room.
   - `home--<building>` grants every room of a building.
   - Slugs use lowercase letters, digits and single hyphens. Anything else is ignored.
-  - One deployment serves one domain (`HOME_DOMAIN`), because it fronts one Home Assistant. Its ADMIN sees every room; SUPERADMIN does too, from any domain. People of another domain are refused.
+  - ADMIN and SUPERADMIN see every room of their domain.
 - **Keeps buildings.** Home Assistant has rooms (areas) and floors but no buildings or postal addresses, so this service stores them in its own `building` table.
 
 ## Roles
@@ -24,24 +24,20 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 |---|---|
 | `ROLE_HOME` | use the app for the rooms they are given |
 | `ROLE_HOME_MANAGER` | manage the buildings they look after |
-| `ROLE_HOME_CAMERA` | open camera feeds (and read their own access from `/bff/home/me`) |
+| `ROLE_HOME_CAMERA` | open camera feeds |
 | `ROLE_HOME_KIOSK` | a wall terminal's own account, one room |
 
 ## API
 
-`GET /bff/home/me` returns the person's home roles, whether they see every room, and the buildings and rooms they were granted.
-
-`GET /bff/home/rooms` returns the rooms the person may use, read from Home Assistant and cut down by their access. A room is a Home Assistant area; it belongs to a building through a `building_<slug>` label on the area (for example `building_main_house`), and its access slug is the area id with underscores turned into hyphens (`living_room` is `living-room`). A room with no building label, or with more than one, is shown only to admins and superadmins, because no group could grant it. More endpoints (buildings, rooms, devices, scenes, kiosks) follow the plan in the design.
+`GET /bff/home/me` returns the person's home roles, whether they see every room, and the buildings and rooms they were granted. More endpoints (buildings, rooms, devices, scenes, kiosks) follow the plan in the design.
 
 ## Configuration
 
 | Setting | Environment variable | Default |
 |---|---|---|
 | Home Assistant address | `HOME_ASSISTANT_URL` | the in-cluster service |
-| Home Assistant token | `HOME_ASSISTANT_TOKEN` | none: without it the BFF starts and answers 503 where it needs Home Assistant. Must be a Home Assistant administrator's token, because the template endpoint is admin-only |
-| Casdoor address for reading a person's groups | `CASDOOR_ACCOUNT_BASE_URL` | the in-cluster service |
+| Groups claim name | `HOME_GROUPS_CLAIM` | `groups` |
 | Casdoor issuer and keys | `CASDOOR_ISSUER_URI`, `CASDOOR_JWKS_URI` | the mesh's Casdoor |
-| The one domain whose people are served; others get 403 | `HOME_DOMAIN` | `default`, the platform's own |
 | Database | `SPRING_R2DBC_URL`, `SPRING_LIQUIBASE_URL` | the in-cluster database |
 
 The Home Assistant token is given by reference from a cluster secret. It is never in an image, a config map or a log.
@@ -56,4 +52,4 @@ Spring Boot, Java 25, WebFlux, R2DBC and Liquibase, on the `hugmesh-parent` buil
 
 ## Status
 
-Second slice: Home Assistant is read for rooms (through its template endpoint, because its REST API has no area endpoint). Buildings API, devices, scenes and cameras follow.
+First slice: the access check, the `me` endpoint and the building table. Home Assistant is not called yet.

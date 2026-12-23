@@ -65,7 +65,7 @@ class RoomAccessTest {
     void meListsHomeRolesAndGrantedRooms() {
         var me = HomeMeController.describe(
                 List.of(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ROLE_HOME")),
-                RoomAccess.fromGroups(List.of("hugmesh/home--main-house--kitchen", "hugmesh/home--annex")));
+                List.of("hugmesh/home--main-house--kitchen", "hugmesh/home--annex"));
         assertEquals(List.of("ROLE_HOME"), me.roles());
         assertFalse(me.allRooms());
         assertEquals(java.util.Set.of("annex"), me.buildings());
@@ -74,8 +74,13 @@ class RoomAccessTest {
 
     @Test
     void anAdminSeesAllRoomsWithoutGroups() {
-        var me = HomeMeController.describe(List.of(new SimpleGrantedAuthority("ROLE_ADMIN")),
-                RoomAccess.everything());
+        var me = HomeMeController.describe(List.of(new SimpleGrantedAuthority("ROLE_ADMIN")), null);
         assertTrue(me.allRooms());
+    }
+
+    @Test
+    void aNonListGroupsClaimGrantsNothing() {
+        var me = HomeMeController.describe(List.of(new SimpleGrantedAuthority("ROLE_HOME")), "home--annex");
+        assertTrue(me.buildings().isEmpty());
     }
 }
