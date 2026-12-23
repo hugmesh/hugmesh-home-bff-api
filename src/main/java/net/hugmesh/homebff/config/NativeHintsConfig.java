@@ -6,6 +6,7 @@ import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import net.hugmesh.homebff.access.HomeMeController;
+import net.hugmesh.homebff.assistant.Room;
 
 /**
  * GraalVM native-image / AOT reachability hints for the bits the static analyzer
@@ -35,7 +36,8 @@ public class NativeHintsConfig {
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
             hints.reflection()
-                    .registerType(HomeMeController.MeDto.class, dtoCategories());
+                    .registerType(HomeMeController.MeDto.class, dtoCategories())
+                    .registerType(Room.class, dtoCategories());
 
             hints.resources()
                     .registerPattern("META-INF/resources/webjars/swagger-ui/*")

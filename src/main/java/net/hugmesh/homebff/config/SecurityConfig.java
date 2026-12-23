@@ -35,7 +35,7 @@ import net.hugmesh.homebff.security.PrincipalDomain;
  *
  * <p>The path rules here are DEFENCE IN DEPTH on top of the gateway route-access rows. They
  * say THAT a role may reach a surface; WHICH ROOMS a person may act on is a second check,
- * made per request from their Casdoor groups by {@code RoomAccess}:
+ * made per request from their current Casdoor groups by {@code CallerAccess}:
  * <ul>
  *   <li>{@code /bff/home/admin/**} -> ADMIN or SUPERADMIN: buildings, kiosk registration and
  *       room grants.</li>
@@ -43,6 +43,8 @@ import net.hugmesh.homebff.security.PrincipalDomain;
  *       manager looks after.</li>
  *   <li>{@code /bff/home/camera/**} -> HOME_CAMERA, ADMIN or SUPERADMIN: camera feeds, kept
  *       apart so they can be given out sparingly.</li>
+ *   <li>{@code /bff/home/me} -> any home role, ADMIN or SUPERADMIN: a person's own access,
+ *       so an account with HOME_CAMERA alone can learn what it may do.</li>
  *   <li>{@code /bff/home/**} -> HOME, HOME_MANAGER, HOME_KIOSK, ADMIN or SUPERADMIN: the
  *       floor for the app and the kiosk.</li>
  * </ul>
@@ -130,6 +132,8 @@ public class SecurityConfig {
         ex.pathMatchers("/bff/home/admin/**").hasAnyRole("ADMIN", "SUPERADMIN");
         ex.pathMatchers("/bff/home/manager/**").hasAnyRole("HOME_MANAGER", "ADMIN", "SUPERADMIN");
         ex.pathMatchers("/bff/home/camera/**").hasAnyRole("HOME_CAMERA", "ADMIN", "SUPERADMIN");
+        ex.pathMatchers("/bff/home/me")
+                .hasAnyRole("HOME", "HOME_MANAGER", "HOME_CAMERA", "HOME_KIOSK", "ADMIN", "SUPERADMIN");
         // The floor: anyone who may use the building app, and the kiosk accounts.
         ex.pathMatchers("/bff/home/**")
                 .hasAnyRole("HOME", "HOME_MANAGER", "HOME_KIOSK", "ADMIN", "SUPERADMIN");
