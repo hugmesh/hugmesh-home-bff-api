@@ -85,7 +85,7 @@ class WebClientHomeAssistantClientTest {
     void theTemplateCallsOnlyFunctionsHomeAssistantHas() {
         // Home Assistant answers 400 to an unknown function, and a stubbed answer cannot show
         // that. These are in its template extensions (areas, floors, labels); namespace is Jinja's.
-        Set<String> known = Set.of("namespace", "areas", "area_name", "floor_id", "labels");
+        Set<String> known = Set.of("namespace", "dict", "areas", "area_name", "floors", "floor_areas", "labels", "get");
         Set<String> called = Pattern.compile("([a-z_]+)\\(")
                 .matcher(WebClientHomeAssistantClient.TEMPLATE).results()
                 .map(m -> m.group(1)).collect(Collectors.toSet());
@@ -122,5 +122,12 @@ class WebClientHomeAssistantClientTest {
         WebClient wc = WebClient.builder().baseUrl("http://ha.test").exchangeFunction(req -> answer).build();
         var c = new WebClientHomeAssistantClient(wc, mapper, Duration.ofMillis(200));
         return assertThrows(ApiException.class, () -> c.rooms().block(Duration.ofSeconds(5)));
+    }
+
+    /** Home Assistant 2026.12 answers null for {@code floor_id(<area id>)}, so every room lost its floor. */
+    @Test
+    void asksEachFloorForItsRoomsInsteadOfLookingAFloorUpByRoomId() {
+        assertTrue(WebClientHomeAssistantClient.TEMPLATE.contains("floor_areas("));
+        assertTrue(!WebClientHomeAssistantClient.TEMPLATE.contains("floor_id("));
     }
 }
