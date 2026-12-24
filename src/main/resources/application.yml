@@ -75,20 +75,6 @@ home:
   # every request with the caller's own token, so a removal takes effect at once.
   casdoor:
     base-url: "${CASDOOR_ACCOUNT_BASE_URL:http://casdoor.hugmesh-pki.svc.cluster.local:8000}"
-  # The admin BFF changes those groups for the room screen, always with the caller's own token.
-  admin-bff:
-    base-url: "${ADMIN_BFF_BASE_URL:https://hugmesh-admin-bff-api.hugmesh-backend.svc.cluster.local:8080}"
-
-# Calls to other HugMesh services present this service's certificate (the same stores as server.ssl
-# below). The pod writes the store passwords next to the stores.
-hugmesh:
-  mtls:
-    client:
-      enabled: "${HUGMESH_MTLS_CLIENT_ENABLED:false}"
-      key-store: "${SSL_KEY_STORE:/stores/keystore.p12}"
-      key-store-password: "${SSL_KEY_STORE_PASSWORD:}"
-      trust-store: "${SSL_TRUST_STORE:/stores/truststore.p12}"
-      trust-store-password: "${SSL_TRUST_STORE_PASSWORD:}"
 
 management:
   endpoints:
