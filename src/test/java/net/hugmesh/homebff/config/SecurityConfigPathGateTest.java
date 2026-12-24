@@ -16,7 +16,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.security.web.server.WebFilterChainProxy;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 
@@ -58,6 +58,14 @@ class SecurityConfigPathGateTest {
     }
 
     @Test
+    void a_manager_can_write_without_a_csrf_cookie() {
+        client.put().uri("/bff/home/manager/x").header("Authorization", "Bearer HOME_MANAGER")
+                .exchange().expectStatus().isOk();
+        client.put().uri("/bff/home/manager/x").header("Authorization", "Bearer HOME")
+                .exchange().expectStatus().isForbidden();
+    }
+
+    @Test
     void anonymous_is_refused() {
         client.get().uri("/bff/home/me").exchange().expectStatus().isUnauthorized();
     }
@@ -86,7 +94,7 @@ class SecurityConfigPathGateTest {
     /** Answers 200 everywhere, so a refusal can only come from the filter chain. */
     @RestController
     static class Probe {
-        @GetMapping("/bff/home/{*rest}")
+        @RequestMapping("/bff/home/{*rest}")
         Mono<String> ok() {
             return Mono.just("ok");
         }
