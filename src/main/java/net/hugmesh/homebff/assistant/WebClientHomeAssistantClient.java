@@ -28,18 +28,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class WebClientHomeAssistantClient implements HomeAssistantClient {
 
-    /**
-     * One JSON array: id, name, floor and labels of every area. The floor comes from asking each
-     * floor for its areas: Home Assistant's {@code floor_id()} takes an area's name but answers
-     * nothing for its id, and by name a floor called the same as the room would win.
-     */
-    static final String TEMPLATE = "{% set ns = namespace(a=[], floor={}) %}"
-            + "{% for f in floors() %}{% for id in floor_areas(f) %}"
-            + "{% set ns.floor = dict(ns.floor, **{id: f}) %}"
-            + "{% endfor %}{% endfor %}"
+    /** One JSON array: id, name, floor and the building label of every area. */
+    static final String TEMPLATE = "{% set ns = namespace(a=[]) %}"
             + "{% for id in areas() %}"
             + "{% set ns.a = ns.a + [{'id': id, 'name': area_name(id), "
-            + "'floor': ns.floor.get(id), 'labels': labels(id)}] %}"
+            + "'floor': floor_id(id), 'labels': labels(id)}] %}"
             + "{% endfor %}{{ ns.a | tojson }}";
 
     private static final Logger log = LoggerFactory.getLogger(WebClientHomeAssistantClient.class);
