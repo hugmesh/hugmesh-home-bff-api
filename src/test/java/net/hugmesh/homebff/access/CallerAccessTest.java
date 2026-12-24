@@ -39,8 +39,6 @@ class CallerAccessTest {
 
     private final List<ClientRequest> asked = new ArrayList<>();
     private String servedDomain = "default";
-    /** Long: the first request also loads the client's classes, which took over 200 ms in CI. */
-    private Duration timeout = Duration.ofSeconds(30);
 
     @Test
     void aRemovalCountsOnTheNextRequestWithTheSameToken() {
@@ -131,18 +129,13 @@ class CallerAccessTest {
     @Test
     void noUsableAnswerIsA503AndNeverTheTokensGroups() {
         List<Supplier<Mono<ClientResponse>>> broken = List.of(
+                Mono::never,
                 () -> Mono.error(new java.net.ConnectException("refused")),
                 () -> Mono.just(ClientResponse.create(HttpStatus.BAD_GATEWAY).body("x").build()),
                 () -> ok("<html>"), () -> ok(""), () -> ok("{\"status\":\"ok\",\"data\":null}"));
         for (var answer : broken) {
             assertEquals(HttpStatus.SERVICE_UNAVAILABLE, failure(answer));
         }
-    }
-
-    @Test
-    void casdoorNotAnsweringInTimeIsA503() {
-        timeout = Duration.ofMillis(200);
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, failure(Mono::never));
     }
 
     @Test
@@ -164,7 +157,7 @@ class CallerAccessTest {
         }).build();
         return new CallerAccess(client, new JsonMapper(), "http://casdoor.test:8000/", MAIN,
                 new PrincipalDomain(new DomainRegistry(MAIN, MAIN + "=default,https://id.brand.example=brand")),
-                servedDomain, timeout);
+                servedDomain, Duration.ofMillis(200));
     }
 
     private static Mono<ClientResponse> ok(String body) {
