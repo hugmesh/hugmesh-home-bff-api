@@ -23,7 +23,7 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 | Role | May |
 |---|---|
 | `ROLE_HOME` | use the app for the rooms they are given |
-| `ROLE_HOME_MANAGER` | manage the buildings they look after |
+| `ROLE_HOME_MANAGER` | manage the buildings they look after: put people in and out of single rooms |
 | `ROLE_HOME_CAMERA` | open camera feeds (and read their own access from `/bff/home/me`) |
 | `ROLE_HOME_KIOSK` | a wall terminal's own account, one room |
 
@@ -31,7 +31,18 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 
 `GET /bff/home/me` returns the person's home roles, whether they see every room, and the buildings and rooms they were granted.
 
-`GET /bff/home/rooms` returns the rooms the person may use, read from Home Assistant and cut down by their access. A room is a Home Assistant area; it belongs to a building through a `building_<slug>` label on the area (for example `building_main_house`), and its access slug is the area id with underscores turned into hyphens (`living_room` is `living-room`). A room with no building label, or with more than one, is shown only to admins and superadmins, because no group could grant it. More endpoints (buildings, rooms, devices, scenes, kiosks) follow the plan in the design.
+`GET /bff/home/rooms` returns the rooms the person may use, read from Home Assistant and cut down by their access. A room is a Home Assistant area; it belongs to a building through a `building_<slug>` label on the area (for example `building_main_house`), and its access slug is the area id with underscores turned into hyphens (`living_room` is `living-room`). A room with no building label, or with more than one, is shown only to admins and superadmins, because no group could grant it.
+
+`/bff/home/manager/**` is behind the room access screen, for a building manager (their buildings) and an administrator (every building):
+
+| Call | Does |
+|---|---|
+| `GET /buildings` | the buildings and rooms the caller may manage, and for an administrator the rooms that have no building label yet |
+| `GET /buildings/{building}/rooms/{room}/people`, `GET /buildings/{building}/people` | who can use the room, or who holds the whole building; each with whether a role of theirs opens the app at all |
+| `PUT` and `DELETE` `.../people/{username}` | let someone in, or take them out; a whole building is for administrators only |
+| `GET /people?q=` | usernames that contain the typed text |
+
+This service holds no Casdoor credential. It passes each change on to the admin BFF (`/bff/home-access/**`) with the caller's own token, and the admin BFF checks the caller again before it writes the Casdoor group. More endpoints (building addresses, devices, scenes, kiosks) follow the plan in the design.
 
 ## Configuration
 
@@ -40,6 +51,8 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 | Home Assistant address | `HOME_ASSISTANT_URL` | the in-cluster service |
 | Home Assistant token | `HOME_ASSISTANT_TOKEN` | none: without it the BFF starts and answers 503 where it needs Home Assistant. Must be a Home Assistant administrator's token, because the template endpoint is admin-only |
 | Casdoor address for reading a person's groups | `CASDOOR_ACCOUNT_BASE_URL` | the in-cluster service |
+| Admin BFF address, for changing who can use a room | `ADMIN_BFF_BASE_URL` | the in-cluster service |
+| Present this service's certificate to other HugMesh services | `HUGMESH_MTLS_CLIENT_ENABLED` | off; on in the cluster, with the same stores as the server side |
 | Casdoor issuer and keys | `CASDOOR_ISSUER_URI`, `CASDOOR_JWKS_URI` | the mesh's Casdoor |
 | The one domain whose people are served; others get 403 | `HOME_DOMAIN` | `default`, the platform's own |
 | Database | `SPRING_R2DBC_URL`, `SPRING_LIQUIBASE_URL` | the in-cluster database |
@@ -56,4 +69,4 @@ Spring Boot, Java 25, WebFlux, R2DBC and Liquibase, on the `hugmesh-parent` buil
 
 ## Status
 
-Second slice: Home Assistant is read for rooms (through its template endpoint, because its REST API has no area endpoint). Buildings API, devices, scenes and cameras follow.
+Home Assistant is read for rooms (through its template endpoint, because its REST API has no area endpoint), and room access can be managed. Building addresses, devices, scenes and cameras follow.
