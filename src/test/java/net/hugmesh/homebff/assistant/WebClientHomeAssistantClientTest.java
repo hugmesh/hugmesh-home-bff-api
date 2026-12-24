@@ -115,17 +115,12 @@ class WebClientHomeAssistantClientTest {
     void noConnectionAndNoAnswerInTimeAreA503() {
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
                 failure(Mono.error(new java.net.ConnectException("refused"))).status());
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, failure(Mono.never(), Duration.ofMillis(200)).status());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, failure(Mono.never()).status());
     }
 
-    /** A long limit: only the test of the limit itself may run into it, however slow the machine. */
     private ApiException failure(Mono<ClientResponse> answer) {
-        return failure(answer, Duration.ofSeconds(30));
-    }
-
-    private ApiException failure(Mono<ClientResponse> answer, Duration timeout) {
         WebClient wc = WebClient.builder().baseUrl("http://ha.test").exchangeFunction(req -> answer).build();
-        var c = new WebClientHomeAssistantClient(wc, mapper, timeout);
+        var c = new WebClientHomeAssistantClient(wc, mapper, Duration.ofMillis(200));
         return assertThrows(ApiException.class, () -> c.rooms().block(Duration.ofSeconds(5)));
     }
 
