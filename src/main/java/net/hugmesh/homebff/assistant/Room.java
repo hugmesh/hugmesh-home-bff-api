@@ -10,5 +10,12 @@ package net.hugmesh.homebff.assistant;
  * @param building the building's slug, from the area's {@code building_<slug>} label, or null
  *                 when the room has not been placed in exactly one building
  * @param floor    Home Assistant's floor id, or null
+ * @param floorName the floor's name as Home Assistant shows it, or null when the room is on no floor
  */
-public record Room(String id, String name, String slug, String building, String floor) { }
+public record Room(String id, String name, String slug, String building, String floor, String floorName) {
+
+    /** A room whose floor has no name to show (or that is on no floor). */
+    public Room(String id, String name, String slug, String building, String floor) {
+        this(id, name, slug, building, floor, null);
+    }
+}

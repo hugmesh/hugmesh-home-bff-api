@@ -16,7 +16,7 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
   - `home--<building>` grants every room of a building.
   - Slugs use lowercase letters, digits and single hyphens. Anything else is ignored.
   - One deployment serves one domain (`HOME_DOMAIN`), because it fronts one Home Assistant. Its ADMIN sees every room; SUPERADMIN does too, from any domain. People of another domain are refused.
-- **Keeps buildings.** Home Assistant has rooms (areas) and floors but no buildings or postal addresses, so this service stores them in its own `building` table.
+- **Keeps buildings.** Home Assistant has rooms (areas) and floors but no buildings or postal addresses, so this service stores each building's name and address in its own `building` table, one set per domain.
 
 ## Roles
 
@@ -33,6 +33,15 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 
 `GET /bff/home/rooms` returns the rooms the person may use, read from Home Assistant and cut down by their access. A room is a Home Assistant area; it belongs to a building through a `building_<slug>` label on the area (for example `building_main_house`), and its access slug is the area id with underscores turned into hyphens (`living_room` is `living-room`). A room with no building label, or with more than one, is shown only to admins and superadmins, because no group could grant it.
 
+`GET /bff/home/buildings` returns the same rooms building by building, with each building's name and postal address and its rooms floor by floor (Home Assistant's floors, with their names). A building is listed when the person can use a room in it or holds the whole building; an administrator sees every building, including one described here whose rooms are not labelled yet. Rooms in no building are listed under `unassigned`, for administrators only. A building that has rooms in Home Assistant but no name or address here yet has `described: false` and its slug as its name.
+
+A room is in one building, through its one `building_<slug>` label, so a device or camera added later belongs to that building through its room.
+
+| Call | Who | Does |
+|---|---|---|
+| `PUT /bff/home/manager/buildings/{building}` with `{"name": ..., "address": ...}` | a manager, for the buildings they look after; an administrator, for any | names the building and gives its postal address (lines kept); saving again changes them. An empty address is none |
+| `DELETE /bff/home/admin/buildings/{building}` | an administrator | forgets the name and address. The rooms keep their label in Home Assistant and the people keep their groups |
+
 `/bff/home/manager/**` is behind the room access screen, for a building manager (their buildings) and an administrator (every building):
 
 | Call | Does |
@@ -42,7 +51,7 @@ browser or wall terminal -> gateway /bff/home/** -> this BFF -> Home Assistant
 | `PUT` and `DELETE` `.../people/{username}` | let someone in, or take them out; a whole building is for administrators only |
 | `GET /people?q=` | usernames that contain the typed text |
 
-This service holds no Casdoor credential. It passes each change on to the admin BFF (`/bff/home-access/**`) with the caller's own token, and the admin BFF checks the caller again before it writes the Casdoor group. More endpoints (building addresses, devices, scenes, kiosks) follow the plan in the design.
+This service holds no Casdoor credential. It passes each change on to the admin BFF (`/bff/home-access/**`) with the caller's own token, and the admin BFF checks the caller again before it writes the Casdoor group. More endpoints (devices, scenes, kiosks) follow the plan in the design.
 
 ## Configuration
 
@@ -69,4 +78,4 @@ Spring Boot, Java 25, WebFlux, R2DBC and Liquibase, on the `hugmesh-parent` buil
 
 ## Status
 
-Home Assistant is read for rooms (through its template endpoint, because its REST API has no area endpoint), and room access can be managed. Building addresses, devices, scenes and cameras follow.
+Home Assistant is read for rooms and floors (through its template endpoint, because its REST API has no area endpoint), room access can be managed, and buildings have names and postal addresses. Devices, scenes and cameras follow.

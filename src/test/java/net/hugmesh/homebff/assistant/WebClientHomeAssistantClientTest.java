@@ -55,6 +55,23 @@ class WebClientHomeAssistantClientTest {
     }
 
     @Test
+    void readsTheFloorsNameAndFallsBackToItsIdWithoutOne() {
+        var c = clientAnswering("", new AtomicReference<>());
+        List<Room> rooms = c.parse("[{\"id\":\"hall\",\"floor\":\"ground\",\"floorName\":\"Ground floor\"},"
+                + "{\"id\":\"attic\",\"floor\":\"top\",\"floorName\":null},"
+                + "{\"id\":\"shed\",\"floor\":null,\"floorName\":\"stray\"}]");
+        assertEquals("Ground floor", rooms.get(0).floorName());
+        assertEquals("top", rooms.get(1).floorName());
+        assertNull(rooms.get(2).floorName());
+    }
+
+    @Test
+    void theTemplateAsksEachFloorForItsName() {
+        assertTrue(WebClientHomeAssistantClient.TEMPLATE.contains("floor_name(f)"));
+        assertTrue(WebClientHomeAssistantClient.TEMPLATE.contains("'floorName'"));
+    }
+
+    @Test
     void skipsEntriesWithoutAnIdAndIgnoresAnEmptyBuildingLabel() {
         var c = clientAnswering("", new AtomicReference<>());
         List<Room> rooms = c.parse("[{\"name\":\"no id\"},{\"id\":\"hall\",\"labels\":[\"building_\"]}]");
@@ -85,7 +102,8 @@ class WebClientHomeAssistantClientTest {
     void theTemplateCallsOnlyFunctionsHomeAssistantHas() {
         // Home Assistant answers 400 to an unknown function, and a stubbed answer cannot show
         // that. These are in its template extensions (areas, floors, labels); namespace is Jinja's.
-        Set<String> known = Set.of("namespace", "dict", "areas", "area_name", "floors", "floor_areas", "labels", "get");
+        Set<String> known = Set.of("namespace", "dict", "areas", "area_name", "floors", "floor_areas", "floor_name",
+                "labels", "get");
         Set<String> called = Pattern.compile("([a-z_]+)\\(")
                 .matcher(WebClientHomeAssistantClient.TEMPLATE).results()
                 .map(m -> m.group(1)).collect(Collectors.toSet());
