@@ -29,17 +29,19 @@ import tools.jackson.databind.json.JsonMapper;
 public class WebClientHomeAssistantClient implements HomeAssistantClient {
 
     /**
-     * One JSON array: id, name, floor and labels of every area. The floor comes from asking each
-     * floor for its areas: Home Assistant's {@code floor_id()} takes an area's name but answers
-     * nothing for its id, and by name a floor called the same as the room would win.
+     * One JSON array: id, name, floor, floor name and labels of every area. The floor comes from
+     * asking each floor for its areas: Home Assistant's {@code floor_id()} takes an area's name but
+     * answers nothing for its id, and by name a floor called the same as the room would win. The
+     * floor's name is asked of the floor itself ({@code floor_name(<floor id>)}).
      */
-    static final String TEMPLATE = "{% set ns = namespace(a=[], floor={}) %}"
+    static final String TEMPLATE = "{% set ns = namespace(a=[], floor={}, fname={}) %}"
             + "{% for f in floors() %}{% for id in floor_areas(f) %}"
             + "{% set ns.floor = dict(ns.floor, **{id: f}) %}"
+            + "{% set ns.fname = dict(ns.fname, **{id: floor_name(f)}) %}"
             + "{% endfor %}{% endfor %}"
             + "{% for id in areas() %}"
             + "{% set ns.a = ns.a + [{'id': id, 'name': area_name(id), "
-            + "'floor': ns.floor.get(id), 'labels': labels(id)}] %}"
+            + "'floor': ns.floor.get(id), 'floorName': ns.fname.get(id), 'labels': labels(id)}] %}"
             + "{% endfor %}{{ ns.a | tojson }}";
 
     private static final Logger log = LoggerFactory.getLogger(WebClientHomeAssistantClient.class);
@@ -106,8 +108,10 @@ public class WebClientHomeAssistantClient implements HomeAssistantClient {
                 continue;
             }
             String name = text(a.get("name"));
+            String floor = text(a.get("floor"));
+            String floorName = floor == null ? null : text(a.get("floorName"));
             out.add(new Room(id, name == null ? id : name, slug(id), building(a.get("labels")),
-                    text(a.get("floor"))));
+                    floor, floorName == null ? floor : floorName));
         }
         return List.copyOf(out);
     }

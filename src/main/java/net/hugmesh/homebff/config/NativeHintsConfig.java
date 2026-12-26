@@ -7,6 +7,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import net.hugmesh.homebff.access.HomeMeController;
 import net.hugmesh.homebff.assistant.Room;
+import net.hugmesh.homebff.building.BuildingRecord;
+import net.hugmesh.homebff.building.HomeBuildingsController;
 import net.hugmesh.homebff.manage.HomeManageController;
 import net.hugmesh.homebff.manage.Person;
 
@@ -43,7 +45,12 @@ public class NativeHintsConfig {
                     .registerType(Person.class, dtoCategories())
                     .registerType(Person[].class, dtoCategories())
                     .registerType(HomeManageController.Building.class, dtoCategories())
-                    .registerType(HomeManageController.Managed.class, dtoCategories());
+                    .registerType(HomeManageController.Managed.class, dtoCategories())
+                    .registerType(BuildingRecord.class, dtoCategories())
+                    .registerType(HomeBuildingsController.FloorView.class, dtoCategories())
+                    .registerType(HomeBuildingsController.BuildingView.class, dtoCategories())
+                    .registerType(HomeBuildingsController.Places.class, dtoCategories())
+                    .registerType(HomeBuildingsController.BuildingChange.class, dtoCategories());
 
             hints.resources()
                     .registerPattern("META-INF/resources/webjars/swagger-ui/*")
