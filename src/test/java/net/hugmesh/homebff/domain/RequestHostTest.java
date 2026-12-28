@@ -26,6 +26,12 @@ class RequestHostTest {
     }
 
     @Test
+    void theHostHeaderWinsOverTheAddressInTheUri() {
+        var req = MockServerHttpRequest.get("http://10.0.0.5:8080/bff/home/me").header("Host", "blog.example").build();
+        assertEquals("blog.example", RequestHost.of(req));
+    }
+
+    @Test
     void theAddressReachesTheHandlersContext() {
         var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("http://x/bff/home/me")
                 .header("X-Forwarded-Host", "building.shop.example").build());

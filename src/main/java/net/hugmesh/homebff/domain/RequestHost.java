@@ -28,13 +28,20 @@ public class RequestHost implements WebFilter {
         return chain.filter(exchange).contextWrite(ctx -> ctx.put(KEY, host));
     }
 
-    /** {@code X-Forwarded-Host} when present, otherwise {@code Host}, otherwise "". */
+    /**
+     * {@code X-Forwarded-Host} when present, otherwise {@code Host}, otherwise the host of the
+     * request's URI (which the server builds from {@code Host}), otherwise "".
+     */
     static String of(ServerHttpRequest request) {
         String forwarded = request.getHeaders().getFirst("X-Forwarded-Host");
         if (forwarded != null && !forwarded.isBlank()) {
             return forwarded;
         }
         String host = request.getHeaders().getFirst("Host");
-        return host == null ? "" : host;
+        if (host != null && !host.isBlank()) {
+            return host;
+        }
+        String uriHost = request.getURI().getHost();
+        return uriHost == null ? "" : uriHost;
     }
 }
