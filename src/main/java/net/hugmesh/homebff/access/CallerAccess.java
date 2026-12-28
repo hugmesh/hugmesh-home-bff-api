@@ -16,6 +16,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import net.hugmesh.commons.web.ApiException;
+import net.hugmesh.homebff.domain.HostDomain;
+import net.hugmesh.homebff.domain.RequestHost;
 import net.hugmesh.homebff.security.PrincipalDomain;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.JsonNode;
@@ -48,6 +50,7 @@ public class CallerAccess {
     private final String mainIssuer;
     private final PrincipalDomain principalDomain;
     private final String servedDomain;
+    private final HostDomain hostDomain;
     private final Duration timeout;
 
     @Autowired
@@ -55,23 +58,33 @@ public class CallerAccess {
                         @Value("${home.casdoor.base-url}") String baseUrl,
                         @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri:}") String mainIssuer,
                         PrincipalDomain principalDomain,
-                        @Value("${home.domain:default}") String servedDomain) {
-        this(WebClient.create(), mapper, baseUrl, mainIssuer, principalDomain, servedDomain, TIMEOUT);
+                        @Value("${home.domain:default}") String servedDomain,
+                        HostDomain hostDomain) {
+        this(WebClient.create(), mapper, baseUrl, mainIssuer, principalDomain, servedDomain, hostDomain, TIMEOUT);
     }
 
     CallerAccess(WebClient client, JsonMapper mapper, String baseUrl, String mainIssuer,
-                 PrincipalDomain principalDomain, String servedDomain, Duration timeout) {
+                 PrincipalDomain principalDomain, String servedDomain, HostDomain hostDomain, Duration timeout) {
         this.client = client;
         this.mapper = mapper;
         this.baseUrl = trimSlash(baseUrl);
         this.mainIssuer = trimSlash(mainIssuer);
         this.principalDomain = principalDomain;
         this.servedDomain = servedDomain;
+        this.hostDomain = hostDomain;
         this.timeout = timeout;
     }
 
     /** ADMIN of the served domain and SUPERADMIN see every room; everyone else, only their groups. */
     public Mono<RoomAccess> of(Collection<? extends GrantedAuthority> authorities, Jwt jwt) {
+        // First the domain the app belongs to (hugmesh-generator#1643): a request that arrived at
+        // another domain's address is refused before anything is asked of Casdoor.
+        return Mono.deferContextual(ctx -> hostDomain.allows(ctx.getOrDefault(RequestHost.KEY, "")))
+                .flatMap(here -> here ? decide(authorities, jwt)
+                        : Mono.error(ApiException.forbidden(HostDomain.OFF_HERE)));
+    }
+
+    private Mono<RoomAccess> decide(Collection<? extends GrantedAuthority> authorities, Jwt jwt) {
         String domain = principalDomain.forScope(jwt);      // null: SUPERADMIN, every domain
         if (domain != null && !domain.equals(servedDomain)) {
             return Mono.error(ApiException.forbidden(

@@ -27,8 +27,13 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.web.ApiException;
+import net.hugmesh.homebff.domain.HomeSettingStore;
+import net.hugmesh.homebff.domain.HostDomain;
+import net.hugmesh.homebff.domain.RequestHost;
 import net.hugmesh.homebff.security.PrincipalDomain;
+import net.hugmesh.homebff.support.MemorySettingStore;
 import reactor.core.publisher.Mono;
+import reactor.util.context.Context;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The answers used here are the shapes casbin/casdoor 3.80.0 gives. */
@@ -39,6 +44,8 @@ class CallerAccessTest {
 
     private final List<ClientRequest> asked = new ArrayList<>();
     private String servedDomain = "default";
+    /** No domain chosen: the app answers on every address, as before #1643. */
+    private HostDomain hostDomain = new HostDomain(new MemorySettingStore(), "");
     /** Long: the first request also loads the client's classes, which took over 200 ms in CI. */
     private Duration timeout = Duration.ofSeconds(30);
 
@@ -101,8 +108,43 @@ class CallerAccessTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class))
                 .withInitializer(new ConfigDataApplicationContextInitializer())
-                .withUserConfiguration(DomainRegistry.class, PrincipalDomain.class, CallerAccess.class)
+                .withBean(HomeSettingStore.class, MemorySettingStore::new)
+                .withUserConfiguration(DomainRegistry.class, PrincipalDomain.class, HostDomain.class, CallerAccess.class)
                 .run(c -> assertNull(c.getStartupFailure()));
+    }
+
+    // ── the domain the app belongs to (hugmesh-generator#1643) ──────────
+
+    @Test
+    void aRequestAtAnotherDomainsAddressIsRefusedBeforeCasdoorIsAsked() {
+        hostDomain = new HostDomain(new MemorySettingStore(), "shop.example");
+        for (String host : List.of("blog.example", "shop.example.evil.test", "notshop.example", "")) {
+            for (String role : List.of("ROLE_HOME", "ROLE_ADMIN", "ROLE_SUPERADMIN")) {
+                var access = answering(() -> ok(account("\"groups\":[\"hugmesh/home--main\"]")));
+                var e = assertThrows(ApiException.class, () -> access.of(AuthorityUtils.createAuthorityList(role),
+                        token(MAIN)).contextWrite(Context.of(RequestHost.KEY, host)).block(), host + " " + role);
+                assertEquals(HttpStatus.FORBIDDEN, e.status());
+                assertEquals(HostDomain.OFF_HERE, e.getMessage());
+            }
+        }
+        assertTrue(asked.isEmpty(), "nothing is asked of Casdoor for a request at the wrong address");
+    }
+
+    @Test
+    void aRequestAtTheChosenDomainOrAnAddressUnderItIsServed() {
+        hostDomain = new HostDomain(new MemorySettingStore(), "shop.example");
+        for (String host : List.of("shop.example", "building.shop.example:443", "SHOP.EXAMPLE.")) {
+            var access = answering(() -> ok(account("\"groups\":[\"hugmesh/home--main--kitchen\"]")));
+            assertEquals(Set.of("main/kitchen"), access.of(HOME, token(MAIN))
+                    .contextWrite(Context.of(RequestHost.KEY, host)).block().rooms(), host);
+        }
+    }
+
+    @Test
+    void withNoDomainChosenEveryAddressIsServed() {
+        var access = answering(() -> ok(account("\"groups\":[]")));
+        assertEquals(Set.of(), access.of(HOME, token(MAIN))
+                .contextWrite(Context.of(RequestHost.KEY, "anything.example")).block().rooms());
     }
 
     @Test
@@ -164,7 +206,7 @@ class CallerAccessTest {
         }).build();
         return new CallerAccess(client, new JsonMapper(), "http://casdoor.test:8000/", MAIN,
                 new PrincipalDomain(new DomainRegistry(MAIN, MAIN + "=default,https://id.brand.example=brand")),
-                servedDomain, timeout);
+                servedDomain, hostDomain, timeout);
     }
 
     private static Mono<ClientResponse> ok(String body) {

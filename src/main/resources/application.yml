@@ -64,6 +64,10 @@ home:
   # The one domain whose people this service serves: it fronts one Home Assistant, and rooms carry
   # no domain. "default" is the platform's own (the only one on a single-brand mesh).
   domain: "${HOME_DOMAIN:default}"
+  # The domain whose addresses the building app answers on (hugmesh-generator#1643), as the build
+  # chose it (--home-domain). Stored once, at the first start, in the home_setting table; after that
+  # a SUPERADMIN changes it in the admin console. Empty: every domain.
+  host-domain: "${HOME_HOST_DOMAIN:}"
   # Home Assistant, reached ONLY from this BFF. The long-lived token comes from a cluster
   # secret by reference (HOME_ASSISTANT_TOKEN), never from a file in an image or a config map.
   assistant:

@@ -53,6 +53,17 @@ A room is in one building, through its one `building_<slug>` label, so a device 
 
 This service holds no Casdoor credential. It passes each change on to the admin BFF (`/bff/home-access/**`) with the caller's own token, and the admin BFF checks the caller again before it writes the Casdoor group. More endpoints (devices, scenes, kiosks) follow the plan in the design.
 
+### The domain the app belongs to
+
+A mesh runs one Home Assistant, so the building app belongs to one domain. Every endpoint above answers only when the request arrived at that domain's address or a name under it (`X-Forwarded-Host`, else `Host`); anywhere else it answers 403 "Home and building management is not switched on for this domain." This picks where the app is offered. Roles and room groups still decide who may use what.
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /bff/home/admin/settings` | an administrator | `{"hostDomain": ..., "signInDomain": ..., "canChange": ...}`. `hostDomain` null means every domain |
+| `PUT /bff/home/admin/settings/host-domain` with `{"hostDomain": ...}` | a superadmin | chooses the domain; empty or null means every domain |
+
+The build's choice (`HOME_HOST_DOMAIN`, from `--home-domain`) is stored once, at the first start, when nothing is stored yet. A later start never overwrites a superadmin's choice. Each replica reads the setting at most every 30 seconds.
+
 ## Configuration
 
 | Setting | Environment variable | Default |
@@ -64,6 +75,7 @@ This service holds no Casdoor credential. It passes each change on to the admin 
 | Present this service's certificate to other HugMesh services | `HUGMESH_MTLS_CLIENT_ENABLED` | off; on in the cluster, with the same stores as the server side |
 | Casdoor issuer and keys | `CASDOOR_ISSUER_URI`, `CASDOOR_JWKS_URI` | the mesh's Casdoor |
 | The one domain whose people are served; others get 403 | `HOME_DOMAIN` | `default`, the platform's own |
+| The domain whose addresses the app answers on, stored once at the first start; then a superadmin changes it in the admin console | `HOME_HOST_DOMAIN` | empty, every domain |
 | Database | `SPRING_R2DBC_URL`, `SPRING_LIQUIBASE_URL` | the in-cluster database |
 
 The Home Assistant token is given by reference from a cluster secret. It is never in an image, a config map or a log.
