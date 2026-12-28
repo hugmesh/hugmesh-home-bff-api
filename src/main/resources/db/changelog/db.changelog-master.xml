@@ -12,6 +12,9 @@
         001 - building  (a building a domain manages: a slug, a name and a postal address.
               Home Assistant has areas and floors but no buildings or addresses, so the BFF
               keeps those itself. Domain-scoped; slug unique per domain.)
+        002 - home_setting  (named settings of this service; the first is the domain whose
+              addresses the building app answers on.)
     -->
     <include file="db/changelog/001-building.xml"/>
+    <include file="db/changelog/002-setting.xml"/>
 </databaseChangeLog>

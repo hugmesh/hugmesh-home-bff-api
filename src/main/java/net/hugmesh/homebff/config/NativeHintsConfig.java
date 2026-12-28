@@ -9,6 +9,7 @@ import net.hugmesh.homebff.access.HomeMeController;
 import net.hugmesh.homebff.assistant.Room;
 import net.hugmesh.homebff.building.BuildingRecord;
 import net.hugmesh.homebff.building.HomeBuildingsController;
+import net.hugmesh.homebff.domain.HomeSettingsController;
 import net.hugmesh.homebff.manage.HomeManageController;
 import net.hugmesh.homebff.manage.Person;
 
@@ -50,7 +51,9 @@ public class NativeHintsConfig {
                     .registerType(HomeBuildingsController.FloorView.class, dtoCategories())
                     .registerType(HomeBuildingsController.BuildingView.class, dtoCategories())
                     .registerType(HomeBuildingsController.Places.class, dtoCategories())
-                    .registerType(HomeBuildingsController.BuildingChange.class, dtoCategories());
+                    .registerType(HomeBuildingsController.BuildingChange.class, dtoCategories())
+                    .registerType(HomeSettingsController.Settings.class, dtoCategories())
+                    .registerType(HomeSettingsController.HostDomainChange.class, dtoCategories());
 
             hints.resources()
                     .registerPattern("META-INF/resources/webjars/swagger-ui/*")
