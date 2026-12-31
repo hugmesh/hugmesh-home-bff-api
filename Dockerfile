@@ -12,7 +12,8 @@
 #   GitLab CI passes it as:  --secret id=ci_job_token,env=CI_JOB_TOKEN
 #                            --build-arg CI_API_V4_URL --build-arg GITLAB_GROUP_ID
 # -----------------------------------------------------------------------------
-FROM eclipse-temurin:25-jdk AS build
+# The build output is the same for every CPU, so it is built once, on the build machine.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /work
 
 # GitLab registry coordinates the settings.xml interpolates ($CI_API_V4_URL is the
